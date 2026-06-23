@@ -1,3 +1,7 @@
+from app import telegram
+from app.config import settings
+
+
 def _register_login(client, username="user1", password="pw123456"):
     client.post("/api/auth/register", json={"username": username, "password": password})
     r = client.post(
@@ -83,3 +87,37 @@ def test_delete_account(client):
     # Username can now be taken by a new registration.
     r = client.post("/api/auth/register", json={"username": "alice", "password": "newpass123"})
     assert r.status_code == 201
+
+
+def test_telegram_connect_requires_configured_bot(client, monkeypatch):
+    monkeypatch.setattr(settings, "telegram_bot_token", "")
+    h = _register_login(client)
+    r = client.post("/api/account/telegram/connect", headers=h)
+    assert r.status_code == 400
+
+
+def test_telegram_status_connect_toggle_unlink(client, monkeypatch):
+    monkeypatch.setattr(settings, "telegram_bot_token", "test-token")
+    monkeypatch.setattr(telegram, "get_bot_username", lambda: "test_bot")
+    h = _register_login(client)
+
+    # Defaults: not linked, notifications on.
+    assert client.get("/api/account/telegram", headers=h).json() == {
+        "linked": False,
+        "notifications_enabled": True,
+    }
+
+    # Connect returns a deep link carrying a start code.
+    r = client.post("/api/account/telegram/connect", headers=h)
+    assert r.status_code == 200
+    assert "test_bot?start=" in r.json()["link"]
+
+    # Toggle notifications off.
+    s = client.patch(
+        "/api/account/telegram", headers=h, json={"notifications_enabled": False}
+    ).json()
+    assert s["notifications_enabled"] is False
+
+    # Unlink clears the connection.
+    assert client.delete("/api/account/telegram", headers=h).status_code == 204
+    assert client.get("/api/account/telegram", headers=h).json()["linked"] is False

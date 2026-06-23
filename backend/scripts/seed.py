@@ -37,6 +37,7 @@ def seed() -> None:
                 content="- milk\n- bread\n- eggs",
                 tags=["todo", "shopping"],
                 note_date=today,
+                remind=True,
             ),
             Note(
                 user_id=user.id,
@@ -44,6 +45,7 @@ def seed() -> None:
                 content="Meeting with the team **tomorrow**. Prepare the agenda.",
                 tags=["work"],
                 note_date=today + timedelta(days=1),
+                remind=True,
             ),
             Note(
                 user_id=user.id,

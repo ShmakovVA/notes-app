@@ -507,6 +507,9 @@ main { flex: 1; padding: 1.5rem; }
   min-width: 200px;
 }
 .editor .meta input { flex: 1; padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+.editor .meta label.editor-remind { flex: 0 0 auto; min-width: 0; cursor: pointer; }
+.editor .meta label.editor-remind input { flex: 0 0 auto; width: auto; cursor: pointer; }
+.editor .meta label.editor-remind input:disabled { cursor: not-allowed; }
 
 .editor .split {
   display: grid;
@@ -968,6 +971,13 @@ kbd {
   color: var(--text-muted);
 }
 .settings-card button[type="submit"] { align-self: flex-start; }
+.settings-toggle {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.5rem !important;
+  cursor: pointer;
+}
+.settings-toggle input { width: auto; cursor: pointer; }
 .success {
   background: rgba(18, 185, 129, 0.14);
   color: var(--success);

@@ -109,6 +109,7 @@ def create_note(
         content=payload.content,
         tags=_normalize_tags(payload.tags),
         note_date=payload.note_date,
+        remind=payload.remind,
     )
     db.add(note)
     db.commit()
@@ -172,10 +173,15 @@ def update_note(
     db: Session = Depends(get_db),
 ) -> Note:
     note = _own_note_or_404(note_id, user, db)
+    # Re-arm the reminder if the note was rescheduled or its reminder was (re)enabled,
+    # so an already-sent note fires again for its new date.
+    if note.note_date != payload.note_date or (payload.remind and not note.remind):
+        note.reminder_sent_at = None
     note.title = payload.title
     note.content = payload.content
     note.tags = _normalize_tags(payload.tags)
     note.note_date = payload.note_date
+    note.remind = payload.remind
     db.commit()
     db.refresh(note)
     return note

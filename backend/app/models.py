@@ -1,6 +1,15 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, Text
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -15,6 +24,14 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    # Telegram reminders: chat_id is set once the user links via the /start deep link;
+    # connect_code is the short-lived token embedded in that link.
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    telegram_connect_code: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    notifications_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true", default=True
+    )
+
     notes: Mapped[list["Note"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 
 
@@ -27,6 +44,12 @@ class Note(Base):
     content: Mapped[str] = mapped_column(Text, default="")
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     note_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    remind: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false", default=False
+    )
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     archived_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
     )
@@ -41,3 +64,12 @@ class Note(Base):
     )
 
     owner: Mapped[User] = relationship(back_populates="notes")
+
+
+class TelegramState(Base):
+    """Singleton (id=1) holding the getUpdates offset so polling is exactly-once across ticks."""
+
+    __tablename__ = "telegram_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    update_offset: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")

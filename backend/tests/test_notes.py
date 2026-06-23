@@ -92,3 +92,27 @@ def test_filter_by_tag(client):
     r = client.get("/api/notes", headers=h, params={"tag": "work"})
     items = r.json()["items"]
     assert [n["title"] for n in items] == ["n1"]
+
+
+def test_remind_flag_round_trips(client):
+    h = _auth(client)
+    # Defaults to false when omitted.
+    r = client.post("/api/notes", headers=h, json={"title": "plain"})
+    assert r.json()["remind"] is False
+
+    # Persists when set on create.
+    r = client.post(
+        "/api/notes",
+        headers=h,
+        json={"title": "remindable", "note_date": "2026-06-23", "remind": True},
+    )
+    nid = r.json()["id"]
+    assert r.json()["remind"] is True
+
+    # Toggles on update.
+    upd = client.put(
+        f"/api/notes/{nid}",
+        headers=h,
+        json={"title": "remindable", "note_date": "2026-06-23", "remind": False},
+    )
+    assert upd.json()["remind"] is False

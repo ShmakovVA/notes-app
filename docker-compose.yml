@@ -24,12 +24,31 @@ services:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/notes
       JWT_SECRET: dev-secret-change-me-please-32bytes
       CORS_ORIGINS: http://localhost:5173
+      # Telegram reminder config (TELEGRAM_BOT_TOKEN, REMINDER_TZ, REMINDER_HOUR) is read from
+      # backend/.env (see backend/.env.example); we intentionally do NOT set it here, otherwise
+      # an empty compose value would override the dotenv file. INTERNAL_TOKEN is shared with the
+      # scheduler container, so it stays here (override via shell / root .env) to keep them in sync.
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token-change-me}
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
     command: >
       sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  # The clock the backend deliberately lacks: pokes the internal tick endpoint once a
+  # minute so reminders are time-triggered without a background thread in the backend.
+  scheduler:
+    image: curlimages/curl:8.7.1
+    depends_on:
+      - backend
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token-change-me}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "while true; do curl -fsS -X POST -H \"X-Internal-Token: $${INTERNAL_TOKEN}\" http://backend:8000/api/internal/tick >/dev/null 2>&1 || true; sleep 60; done"
+    restart: unless-stopped
 
   frontend:
     build: ./frontend

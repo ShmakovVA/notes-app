@@ -1,6 +1,9 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from .. import telegram
 from ..auth import hash_password, verify_password
 from ..deps import get_current_user, get_db
 from ..models import User
@@ -10,7 +13,14 @@ from ..rate_limit import (
     clear_auth_failures,
     record_auth_failure,
 )
-from ..schemas import ChangePasswordIn, DeleteAccountIn, OkOut
+from ..schemas import (
+    ChangePasswordIn,
+    DeleteAccountIn,
+    OkOut,
+    TelegramConnectOut,
+    TelegramSettingsIn,
+    TelegramStatusOut,
+)
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -48,3 +58,55 @@ def delete_account(
     db.delete(user)
     db.commit()
     clear_auth_failures(rate_limit_key)
+
+
+@router.post("/telegram/connect", response_model=TelegramConnectOut)
+def telegram_connect(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TelegramConnectOut:
+    if not telegram.is_configured():
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Telegram bot is not configured on the server"
+        )
+    username = telegram.get_bot_username()
+    if not username:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, "Could not resolve the Telegram bot username"
+        )
+    code = secrets.token_urlsafe(16)
+    user.telegram_connect_code = code
+    db.commit()
+    return TelegramConnectOut(link=f"https://t.me/{username}?start={code}")
+
+
+@router.get("/telegram", response_model=TelegramStatusOut)
+def telegram_status(user: User = Depends(get_current_user)) -> TelegramStatusOut:
+    return TelegramStatusOut(
+        linked=user.telegram_chat_id is not None,
+        notifications_enabled=user.notifications_enabled,
+    )
+
+
+@router.patch("/telegram", response_model=TelegramStatusOut)
+def telegram_settings(
+    payload: TelegramSettingsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TelegramStatusOut:
+    user.notifications_enabled = payload.notifications_enabled
+    db.commit()
+    return TelegramStatusOut(
+        linked=user.telegram_chat_id is not None,
+        notifications_enabled=user.notifications_enabled,
+    )
+
+
+@router.delete("/telegram", status_code=status.HTTP_204_NO_CONTENT)
+def telegram_unlink(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    user.telegram_chat_id = None
+    user.telegram_connect_code = None
+    db.commit()

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { clearToken } from '../auth.js';
@@ -15,6 +15,54 @@ export default function Settings() {
 
   const [deletePw, setDeletePw] = useState('');
   const [deleteError, setDeleteError] = useState(null);
+
+  const [tg, setTg] = useState(null);
+  const [tgError, setTgError] = useState(null);
+  const [tgLink, setTgLink] = useState(null);
+
+  const loadTelegram = useCallback(async () => {
+    setTgError(null);
+    try {
+      setTg(await api.telegramStatus());
+    } catch (err) {
+      setTgError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTelegram();
+  }, [loadTelegram]);
+
+  const connectTelegram = async () => {
+    setTgError(null);
+    try {
+      const { link } = await api.connectTelegram();
+      setTgLink(link);
+      window.open(link, '_blank', 'noopener');
+    } catch (err) {
+      setTgError(err.message);
+    }
+  };
+
+  const toggleNotifications = async (enabled) => {
+    setTgError(null);
+    try {
+      setTg(await api.setTelegramNotifications(enabled));
+    } catch (err) {
+      setTgError(err.message);
+    }
+  };
+
+  const unlinkTelegram = async () => {
+    setTgError(null);
+    setTgLink(null);
+    try {
+      await api.unlinkTelegram();
+      await loadTelegram();
+    } catch (err) {
+      setTgError(err.message);
+    }
+  };
 
   const changePassword = async (e) => {
     e.preventDefault();
@@ -75,6 +123,50 @@ export default function Settings() {
           {pwOk && <div className="success">{t('settings.passwordChanged')}</div>}
           <button type="submit" className="btn btn-primary">{t('settings.submit')}</button>
         </form>
+      </section>
+
+      <section className="settings-card">
+        <h2>{t('settings.telegramTitle')}</h2>
+        <p className="settings-hint">{t('settings.telegramHint')}</p>
+        {tgError && <div className="error">{tgError}</div>}
+        {tg && (
+          <>
+            <p>
+              {tg.linked ? `✅ ${t('settings.telegramLinked')}` : `⚪ ${t('settings.telegramNotLinked')}`}
+            </p>
+            {tg.linked ? (
+              <>
+                <label className="settings-toggle">
+                  <input
+                    type="checkbox"
+                    checked={tg.notifications_enabled}
+                    onChange={(e) => toggleNotifications(e.target.checked)}
+                  />
+                  {t('settings.telegramEnabled')}
+                </label>
+                <button type="button" className="btn btn-ghost" onClick={unlinkTelegram}>
+                  {t('settings.telegramDisconnect')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-primary" onClick={connectTelegram}>
+                  {t('settings.telegramConnect')}
+                </button>
+                {tgLink && (
+                  <p className="settings-hint">
+                    {t('settings.telegramConnectHint')}{' '}
+                    <a href={tgLink} target="_blank" rel="noopener noreferrer">{tgLink}</a>
+                    <br />
+                    <button type="button" className="btn btn-ghost" onClick={loadTelegram}>
+                      {t('settings.telegramRefresh')}
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
       </section>
 
       <section className="settings-card danger">

@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .routers import account as account_router
 from .routers import auth as auth_router
+from .routers import internal as internal_router
 from .routers import notes as notes_router
 from .routers import tags as tags_router
 
@@ -28,3 +29,4 @@ app.include_router(auth_router.router, prefix="/api")
 app.include_router(account_router.router, prefix="/api")
 app.include_router(notes_router.router, prefix="/api")
 app.include_router(tags_router.router, prefix="/api")
+app.include_router(internal_router.router, prefix="/api")
