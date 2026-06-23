@@ -24,6 +24,7 @@ class NoteIn(BaseModel):
     content: str = ""
     tags: list[str] = []
     note_date: date | None = None
+    remind: bool = False
 
 
 class NoteOut(BaseModel):
@@ -32,6 +33,7 @@ class NoteOut(BaseModel):
     content: str
     tags: list[str]
     note_date: date | None
+    remind: bool
     archived_at: datetime | None
     pinned_at: datetime | None
     created_at: datetime
@@ -66,3 +68,23 @@ class DeleteAccountIn(BaseModel):
 
 class OkOut(BaseModel):
     ok: bool = True
+
+
+class TelegramConnectOut(BaseModel):
+    link: str
+
+
+class TelegramStatusOut(BaseModel):
+    linked: bool
+    notifications_enabled: bool
+    timezone: str | None
+
+
+class TelegramSettingsIn(BaseModel):
+    notifications_enabled: bool | None = None
+    timezone: str | None = None
+
+
+class TickOut(BaseModel):
+    linked: int
+    reminders_sent: int

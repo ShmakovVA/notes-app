@@ -4,7 +4,15 @@ import MarkdownToolbar from './MarkdownToolbar.jsx';
 import { useLang } from '../i18n.jsx';
 
 function emptyNote() {
-  return { title: '', content: '', tags: [], note_date: null, pinned_at: null, archived_at: null };
+  return {
+    title: '',
+    content: '',
+    tags: [],
+    note_date: null,
+    remind: false,
+    pinned_at: null,
+    archived_at: null,
+  };
 }
 
 const NoteEditor = forwardRef(function NoteEditor(
@@ -42,6 +50,7 @@ const NoteEditor = forwardRef(function NoteEditor(
       content: draft.content,
       tags,
       note_date: draft.note_date || null,
+      remind: Boolean(draft.remind),
     });
   };
 
@@ -96,6 +105,15 @@ const NoteEditor = forwardRef(function NoteEditor(
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder={t('editor.tagsPlaceholder')}
           />
+        </label>
+        <label className="editor-remind" title={!draft.note_date ? t('editor.remindNeedsDate') : undefined}>
+          <input
+            type="checkbox"
+            checked={Boolean(draft.remind)}
+            disabled={!draft.note_date}
+            onChange={(e) => setDraft({ ...draft, remind: e.target.checked })}
+          />
+          🔔 {t('editor.remind')}
         </label>
       </div>
       <MarkdownToolbar textareaRef={contentRef} />

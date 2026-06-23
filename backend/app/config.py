@@ -18,6 +18,16 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60 * 24
     cors_origins: str = "http://localhost:5173"
 
+    # Telegram reminders. All optional: when the bot token is unset the integration
+    # no-ops, so `make up` and the test suite run without any Telegram configuration.
+    # The bot's @username is derived from the token via getMe — no separate env var.
+    telegram_bot_token: str = ""
+    # Shared secret guarding the internal scheduler endpoint; empty => endpoint is disabled.
+    internal_token: str = ""
+    # A note's date "arrives" at REMINDER_HOUR in REMINDER_TZ (a zoneinfo key).
+    reminder_tz: str = "UTC"
+    reminder_hour: int = 9
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("jwt_secret")

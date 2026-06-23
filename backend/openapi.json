@@ -163,6 +163,11 @@
             ],
             "title": "Note Date"
           },
+          "remind": {
+            "default": false,
+            "title": "Remind",
+            "type": "boolean"
+          },
           "tags": {
             "default": [],
             "items": {
@@ -235,6 +240,10 @@
             ],
             "title": "Pinned At"
           },
+          "remind": {
+            "title": "Remind",
+            "type": "boolean"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -258,6 +267,7 @@
           "content",
           "tags",
           "note_date",
+          "remind",
           "archived_at",
           "pinned_at",
           "created_at",
@@ -306,6 +316,95 @@
           }
         },
         "title": "OkOut",
+        "type": "object"
+      },
+      "TelegramConnectOut": {
+        "properties": {
+          "link": {
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "TelegramConnectOut",
+        "type": "object"
+      },
+      "TelegramSettingsIn": {
+        "properties": {
+          "notifications_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifications Enabled"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "title": "TelegramSettingsIn",
+        "type": "object"
+      },
+      "TelegramStatusOut": {
+        "properties": {
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "notifications_enabled": {
+            "title": "Notifications Enabled",
+            "type": "boolean"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "linked",
+          "notifications_enabled",
+          "timezone"
+        ],
+        "title": "TelegramStatusOut",
+        "type": "object"
+      },
+      "TickOut": {
+        "properties": {
+          "linked": {
+            "title": "Linked",
+            "type": "integer"
+          },
+          "reminders_sent": {
+            "title": "Reminders Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "linked",
+          "reminders_sent"
+        ],
+        "title": "TickOut",
         "type": "object"
       },
       "TokenOut": {
@@ -503,6 +602,119 @@
         ]
       }
     },
+    "/api/account/telegram": {
+      "delete": {
+        "operationId": "telegram_unlink_api_account_telegram_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Telegram Unlink",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "operationId": "telegram_status_api_account_telegram_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Telegram Status",
+        "tags": [
+          "account"
+        ]
+      },
+      "patch": {
+        "operationId": "telegram_settings_api_account_telegram_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Telegram Settings",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/telegram/connect": {
+      "post": {
+        "operationId": "telegram_connect_api_account_telegram_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Telegram Connect",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -582,6 +794,55 @@
         "summary": "Register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/internal/tick": {
+      "post": {
+        "operationId": "tick_api_internal_tick_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-internal-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick",
+        "tags": [
+          "internal"
         ]
       }
     },

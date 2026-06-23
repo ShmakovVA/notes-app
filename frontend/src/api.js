@@ -73,4 +73,12 @@ export const api = {
     }),
   deleteAccount: (password) =>
     request('/account', { method: 'DELETE', body: { password } }),
+
+  telegramStatus: () => request('/account/telegram'),
+  connectTelegram: () => request('/account/telegram/connect', { method: 'POST' }),
+  setTelegramNotifications: (enabled) =>
+    request('/account/telegram', { method: 'PATCH', body: { notifications_enabled: enabled } }),
+  setTelegramTimezone: (timezone) =>
+    request('/account/telegram', { method: 'PATCH', body: { timezone } }),
+  unlinkTelegram: () => request('/account/telegram', { method: 'DELETE' }),
 };
