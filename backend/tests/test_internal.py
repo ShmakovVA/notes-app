@@ -1,9 +1,10 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from app import telegram
 from app.config import settings
+from app.routers import internal as internal_mod
 
 SECRET = "internal-secret-token"
 
@@ -44,11 +45,18 @@ def tg(monkeypatch):
     return state
 
 
+_update_seq = [0]
+
+
 def _connect_and_link(client, headers, tg, chat_id=4242):
     link = client.post("/api/account/telegram/connect", headers=headers).json()["link"]
     code = link.split("start=")[1]
+    _update_seq[0] += 1  # unique, increasing id so getUpdates offset advances per link
     tg["updates"].append(
-        {"update_id": 1, "message": {"chat": {"id": chat_id}, "text": f"/start {code}"}}
+        {
+            "update_id": _update_seq[0],
+            "message": {"chat": {"id": chat_id}, "text": f"/start {code}"},
+        }
     )
     _tick(client)
     tg["sent"].clear()  # drop the "linked" confirmation message
@@ -167,3 +175,31 @@ def test_reschedule_rearms_reminder(client, tg):
         json={"title": "Due", "content": "body", "note_date": yesterday, "remind": True},
     )
     assert _tick(client).json()["reminders_sent"] == 1
+
+
+def test_due_uses_each_users_timezone(client, tg, monkeypatch):
+    # Freeze "now" at 2026-06-23 20:00 UTC: still the 23rd in UTC, already the 24th in UTC+5.
+    fixed = datetime(2026, 6, 23, 20, 0, tzinfo=UTC)
+
+    class _Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed.astimezone(tz) if tz else fixed
+
+    monkeypatch.setattr(internal_mod, "datetime", _Frozen)
+
+    # User in UTC: a note dated the 24th is still "tomorrow" -> not due.
+    hu = _auth(client, "utcuser")
+    _connect_and_link(client, hu, tg, chat_id=111)
+    client.patch("/api/account/telegram", headers=hu, json={"timezone": "UTC"})
+    _create_note(client, hu, note_date="2026-06-24")
+
+    # User in Asia/Almaty (UTC+5): the 24th is "today" -> due.
+    ha = _auth(client, "almatyuser")
+    _connect_and_link(client, ha, tg, chat_id=222)
+    client.patch("/api/account/telegram", headers=ha, json={"timezone": "Asia/Almaty"})
+    _create_note(client, ha, note_date="2026-06-24")
+
+    assert _tick(client).json()["reminders_sent"] == 1
+    # Exactly the Almaty user's chat received it.
+    assert [chat for (chat, _text) in tg["sent"]] == ["222"]

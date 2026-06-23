@@ -7,7 +7,7 @@ per the "routers own the ORM" rule; network I/O is delegated to `app.telegram`.
 """
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -106,14 +106,21 @@ def _is_due(note_date: date, now_local: datetime) -> bool:
     return False
 
 
+def _user_now(user: User) -> datetime:
+    """Current time in the user's timezone (falls back to global REMINDER_TZ, then UTC)."""
+    tz_name = user.timezone or settings.reminder_tz
+    try:
+        return datetime.now(ZoneInfo(tz_name))
+    except Exception:
+        logger.warning("Unknown timezone %r for user %s; using UTC", tz_name, user.id)
+        return datetime.now(UTC)
+
+
 def _dispatch_due_reminders(db: Session) -> int:
     """Send reminders for due, opted-in notes. Returns how many were sent this tick."""
-    try:
-        now_local = datetime.now(ZoneInfo(settings.reminder_tz))
-    except Exception:
-        logger.warning("Unknown REMINDER_TZ=%r; falling back to UTC", settings.reminder_tz)
-        now_local = datetime.now(UTC)
-
+    # Pre-filter generously in SQL: a note can be "today" up to a day ahead of the UTC date
+    # for far-east timezones. The exact, per-user-timezone check happens in Python below.
+    upper_bound = datetime.now(UTC).date() + timedelta(days=1)
     candidates = (
         db.query(Note, User)
         .join(User, Note.user_id == User.id)
@@ -124,14 +131,14 @@ def _dispatch_due_reminders(db: Session) -> int:
             Note.reminder_sent_at.is_(None),
             Note.archived_at.is_(None),
             Note.note_date.is_not(None),
-            Note.note_date <= now_local.date(),
+            Note.note_date <= upper_bound,
         )
         .all()
     )
 
     sent = 0
     for note, user in candidates:
-        if not _is_due(note.note_date, now_local):
+        if not _is_due(note.note_date, _user_now(user)):
             continue
         try:
             ok = telegram.send_message(user.telegram_chat_id, build_reminder_text(note))

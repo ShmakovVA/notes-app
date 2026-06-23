@@ -20,14 +20,29 @@ export default function Settings() {
   const [tgError, setTgError] = useState(null);
   const [tgLink, setTgLink] = useState(null);
 
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const tzList =
+    typeof Intl.supportedValuesOf === 'function'
+      ? Intl.supportedValuesOf('timeZone')
+      : [browserTz, 'UTC'];
+
   const loadTelegram = useCallback(async () => {
     setTgError(null);
     try {
-      setTg(await api.telegramStatus());
+      let status = await api.telegramStatus();
+      // Auto-detect the user's timezone on first link so reminders fire by their local date.
+      if (status.linked && !status.timezone) {
+        try {
+          status = await api.setTelegramTimezone(browserTz);
+        } catch {
+          // keep the unset status; the selector still lets them pick manually
+        }
+      }
+      setTg(status);
     } catch (err) {
       setTgError(err.message);
     }
-  }, []);
+  }, [browserTz]);
 
   useEffect(() => {
     loadTelegram();
@@ -48,6 +63,15 @@ export default function Settings() {
     setTgError(null);
     try {
       setTg(await api.setTelegramNotifications(enabled));
+    } catch (err) {
+      setTgError(err.message);
+    }
+  };
+
+  const changeTimezone = async (tz) => {
+    setTgError(null);
+    try {
+      setTg(await api.setTelegramTimezone(tz));
     } catch (err) {
       setTgError(err.message);
     }
@@ -144,6 +168,18 @@ export default function Settings() {
                   />
                   {t('settings.telegramEnabled')}
                 </label>
+                <label className="settings-toggle">
+                  {t('settings.telegramTimezone')}
+                  <select
+                    value={tg.timezone || browserTz}
+                    onChange={(e) => changeTimezone(e.target.value)}
+                  >
+                    {tzList.map((z) => (
+                      <option key={z} value={z}>{z}</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="settings-hint">{t('settings.telegramTimezoneHint')}</p>
                 <button type="button" className="btn btn-ghost" onClick={unlinkTelegram}>
                   {t('settings.telegramDisconnect')}
                 </button>

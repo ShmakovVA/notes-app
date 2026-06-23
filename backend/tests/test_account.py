@@ -101,10 +101,11 @@ def test_telegram_status_connect_toggle_unlink(client, monkeypatch):
     monkeypatch.setattr(telegram, "get_bot_username", lambda: "test_bot")
     h = _register_login(client)
 
-    # Defaults: not linked, notifications on.
+    # Defaults: not linked, notifications on, no timezone yet.
     assert client.get("/api/account/telegram", headers=h).json() == {
         "linked": False,
         "notifications_enabled": True,
+        "timezone": None,
     }
 
     # Connect returns a deep link carrying a start code.
@@ -121,3 +122,30 @@ def test_telegram_status_connect_toggle_unlink(client, monkeypatch):
     # Unlink clears the connection.
     assert client.delete("/api/account/telegram", headers=h).status_code == 204
     assert client.get("/api/account/telegram", headers=h).json()["linked"] is False
+
+
+def test_telegram_timezone_set_validate_and_clear(client):
+    h = _register_login(client)
+    # Default: no timezone (falls back to global REMINDER_TZ).
+    assert client.get("/api/account/telegram", headers=h).json()["timezone"] is None
+
+    # Valid timezone is stored.
+    r = client.patch("/api/account/telegram", headers=h, json={"timezone": "Asia/Almaty"})
+    assert r.status_code == 200
+    assert r.json()["timezone"] == "Asia/Almaty"
+
+    # Invalid timezone is rejected, leaving the previous value intact.
+    bad = client.patch("/api/account/telegram", headers=h, json={"timezone": "Mars/Phobos"})
+    assert bad.status_code == 400
+    assert client.get("/api/account/telegram", headers=h).json()["timezone"] == "Asia/Almaty"
+
+    # Empty string clears it back to the global default.
+    cleared = client.patch("/api/account/telegram", headers=h, json={"timezone": ""})
+    assert cleared.json()["timezone"] is None
+
+    # Partial update: toggling notifications must not wipe the timezone.
+    client.patch("/api/account/telegram", headers=h, json={"timezone": "Europe/Berlin"})
+    client.patch("/api/account/telegram", headers=h, json={"notifications_enabled": False})
+    final = client.get("/api/account/telegram", headers=h).json()
+    assert final["timezone"] == "Europe/Berlin"
+    assert final["notifications_enabled"] is False

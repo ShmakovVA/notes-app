@@ -334,13 +334,28 @@
       "TelegramSettingsIn": {
         "properties": {
           "notifications_enabled": {
-            "title": "Notifications Enabled",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifications Enabled"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
-        "required": [
-          "notifications_enabled"
-        ],
         "title": "TelegramSettingsIn",
         "type": "object"
       },
@@ -353,11 +368,23 @@
           "notifications_enabled": {
             "title": "Notifications Enabled",
             "type": "boolean"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "required": [
           "linked",
-          "notifications_enabled"
+          "notifications_enabled",
+          "timezone"
         ],
         "title": "TelegramStatusOut",
         "type": "object"

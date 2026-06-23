@@ -113,6 +113,7 @@ erDiagram
         string telegram_chat_id
         string telegram_connect_code
         bool notifications_enabled
+        string timezone
         datetime created_at
     }
     NOTES {
@@ -135,7 +136,7 @@ erDiagram
 - **Ownership** is enforced in every query via `user_id = current_user.id`. There is no sharing model and no RBAC.
 - **Soft-delete** uses `archived_at` (nullable timestamp). Default list view excludes archived.
 - **Pinning** uses `pinned_at` (nullable timestamp). Non-null → sorted on top.
-- **Reminders** are opt-in per note (`remind`). A note is "due" once its `note_date` reaches `REMINDER_HOUR` in `REMINDER_TZ`; the tick sends one Telegram message and stamps `reminder_sent_at` so it never double-sends. Failed sends leave the stamp unset and retry next tick. Rescheduling or re-enabling a note clears the stamp to re-arm it. A singleton `telegram_state` row holds the `getUpdates` offset so `/start` polling is exactly-once.
+- **Reminders** are opt-in per note (`remind`). A note is "due" once its `note_date` reaches `REMINDER_HOUR` in the **owner's** timezone (`users.timezone`, falling back to the global `REMINDER_TZ`); the tick computes "now" per user, sends one Telegram message and stamps `reminder_sent_at` so it never double-sends. Failed sends leave the stamp unset and retry next tick. Rescheduling or re-enabling a note clears the stamp to re-arm it. A singleton `telegram_state` row holds the `getUpdates` offset so `/start` polling is exactly-once.
 
 ## Backend layout
 
@@ -156,7 +157,7 @@ backend/
 │       ├── notes.py    /notes CRUD, calendar, archive, pin, bulk-delete
 │       ├── tags.py     /tags
 │       └── internal.py /internal/tick (scheduler-only: link + dispatch reminders)
-├── alembic/versions/   0001 init · 0002 archive+pin · 0003 telegram reminders
+├── alembic/versions/   0001 init · 0002 archive+pin · 0003 telegram reminders · 0004 user timezone
 ├── scripts/
 │   ├── seed.py         demo user + sample notes (make seed)
 │   └── dump_openapi.py regenerates openapi.json (make openapi-dump)
@@ -217,7 +218,7 @@ The full machine-readable schema lives at `backend/openapi.json`. Regenerate wit
 
 - **AuthN** — JWT HS256, `JWT_SECRET` from env; token sent as `Authorization: Bearer <token>`. The internal tick uses a separate shared secret (`INTERNAL_TOKEN`) via the `X-Internal-Token` header — not JWT.
 - **AuthZ** — ownership check in every route; no roles, no sharing.
-- **Reminders & external integration** — see the Telegram bullet under *Data model*. Env: `TELEGRAM_BOT_TOKEN` (optional — empty disables the feature), `INTERNAL_TOKEN`, `REMINDER_TZ`, `REMINDER_HOUR`. The bot's `@username` (needed for the `/start` deep link) is derived from the token via `getMe` and cached — no separate variable. The bot is shared across users; per-user `chat_id` is bound through the `/start` deep-link flow.
+- **Reminders & external integration** — see the Telegram bullet under *Data model*. Env: `TELEGRAM_BOT_TOKEN` (optional — empty disables the feature), `INTERNAL_TOKEN`, `REMINDER_TZ` (global default), `REMINDER_HOUR`. The bot's `@username` (needed for the `/start` deep link) is derived from the token via `getMe` and cached — no separate variable. The bot is shared across users; per-user `chat_id` is bound through the `/start` deep-link flow, and each user has their own `timezone` (set in Settings, auto-detected from the browser) that overrides the global `REMINDER_TZ`.
 - **Migrations** — Alembic; `alembic upgrade head` runs at backend container startup.
 - **i18n** — two languages (`en`, `ru`); EN is the fallback when a key is missing.
 - **Theming** — `data-theme="light|dark"` on `<html>`; `system` resolves from `prefers-color-scheme`.

@@ -36,15 +36,17 @@
   request-driven, а не фоновый тред.
 - **Токен бота опционален (требование DoD).** Без `TELEGRAM_BOT_TOKEN` весь Telegram-слой
   no-op: `make up` и `make seed` работают, фича просто неактивна.
-- **Таймзоны.** `note_date` — это дата; «наступление» трактуем как `REMINDER_HOUR` (по умолчанию
-  09:00) в `REMINDER_TZ` (по умолчанию UTC, через `zoneinfo`; добавлен `tzdata`).
+- **Таймзоны (per-user).** `note_date` — это дата; «наступление» трактуем как `REMINDER_HOUR`
+  в таймзоне **пользователя** (`users.timezone`, авто-детект из браузера в Settings; fallback —
+  глобальный `REMINDER_TZ`, по умолчанию UTC). Считаем «сейчас» отдельно для каждого юзера
+  через `zoneinfo` (добавлен `tzdata`). `REMINDER_HOUR` пока общий.
 
 ### Затронутые слои
 
 | Слой | Файлы |
 | --- | --- |
 | Конфиг / env | [backend/app/config.py](backend/app/config.py), [backend/.env.example](backend/.env.example) |
-| Модель + миграция | [backend/app/models.py](backend/app/models.py), [backend/alembic/versions/0003_telegram_reminders.py](backend/alembic/versions/0003_telegram_reminders.py) |
+| Модель + миграции | [backend/app/models.py](backend/app/models.py), [0003_telegram_reminders.py](backend/alembic/versions/0003_telegram_reminders.py), [0004_user_timezone.py](backend/alembic/versions/0004_user_timezone.py) |
 | Внешняя интеграция | [backend/app/telegram.py](backend/app/telegram.py) (httpx, мокается в тестах) |
 | Тик (линковка + рассылка) | [backend/app/routers/internal.py](backend/app/routers/internal.py) |
 | Привязка/тумблер | [backend/app/routers/account.py](backend/app/routers/account.py) |
@@ -72,7 +74,7 @@
 
 | # | Требование | Результат |
 | --- | --- | --- |
-| 1 | `make up && make seed` на чистой машине не сломан | ✅ миграции `0001→0002→0003`, seed = 4 заметки; токен бота опционален |
+| 1 | `make up && make seed` на чистой машине не сломан | ✅ миграции `0001→0004`, seed = 4 заметки; токен бота опционален |
 | 2 | `make test` зелёный, backend coverage ≥ порога `pytest.ini` (80%) | ✅ backend **53 passed, 94.98%**; frontend **11 passed** |
 | 3 | `make lint` зелёный | ✅ ruff check + format, eslint — чисто |
 | 4 | Новый/изменённый endpoint → обновлён `backend/openapi.json` | ✅ перегенерирован, drift-тест проходит |
@@ -124,8 +126,7 @@ make test && make lint
 
 ## 6. Что бы сделал следующим заходом (вне scope)
 
-- Таймзона на пользователя (сейчас одна глобальная `REMINDER_TZ`) + произвольное время
-  напоминания, не только фиксированный час.
+- Произвольное время напоминания на пользователя (сейчас `REMINDER_HOUR` общий, час дня один).
 - Webhook вместо `getUpdates` long-poll (меньше задержка привязки, не нужен поллинг).
 - Бэкофф/лимиты на отправку (Telegram 429) и метрики по тикам.
 - Перевести `make test-backend` на Postgres (или прогон обоих) ради валидации реальной схемы.
@@ -135,7 +136,7 @@ make test && make lint
 - E2E с **реальным** ботом BotFather локально не гонял (нет токена в окружении) — проверял
   через моки в тестах и ручной `curl` тика; путь подтверждён, но «живое» сообщение не снято на
   видео.
-- Один глобальный `REMINDER_TZ`/`REMINDER_HOUR` — для пользователей в разных поясах время будет
-  не идеальным.
+- Таймзона теперь per-user (выставляется в Settings, авто-детект из браузера). Общим остаётся
+  только `REMINDER_HOUR` (час дня) — для разных пользователей он одинаковый.
 - Деструктивно: при проверке я выполнил `docker compose down -v` (см. п. 5) — потеряны только
   демо-данные, восстановлены `make seed`.

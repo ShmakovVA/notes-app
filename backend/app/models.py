@@ -31,6 +31,8 @@ class User(Base):
     notifications_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true", default=True
     )
+    # IANA/zoneinfo key for this user's reminders; NULL falls back to the global REMINDER_TZ.
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     notes: Mapped[list["Note"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 

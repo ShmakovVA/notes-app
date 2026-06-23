@@ -1,4 +1,5 @@
 import secrets
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -80,12 +81,17 @@ def telegram_connect(
     return TelegramConnectOut(link=f"https://t.me/{username}?start={code}")
 
 
-@router.get("/telegram", response_model=TelegramStatusOut)
-def telegram_status(user: User = Depends(get_current_user)) -> TelegramStatusOut:
+def _telegram_status(user: User) -> TelegramStatusOut:
     return TelegramStatusOut(
         linked=user.telegram_chat_id is not None,
         notifications_enabled=user.notifications_enabled,
+        timezone=user.timezone,
     )
+
+
+@router.get("/telegram", response_model=TelegramStatusOut)
+def telegram_status(user: User = Depends(get_current_user)) -> TelegramStatusOut:
+    return _telegram_status(user)
 
 
 @router.patch("/telegram", response_model=TelegramStatusOut)
@@ -94,12 +100,24 @@ def telegram_settings(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TelegramStatusOut:
-    user.notifications_enabled = payload.notifications_enabled
+    # Partial update: only touch fields the client actually sent.
+    fields = payload.model_dump(exclude_unset=True)
+    if "notifications_enabled" in fields and fields["notifications_enabled"] is not None:
+        user.notifications_enabled = fields["notifications_enabled"]
+    if "timezone" in fields:
+        tz = (fields["timezone"] or "").strip()
+        if tz:
+            try:
+                ZoneInfo(tz)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, f"Unknown timezone: {tz}"
+                ) from None
+            user.timezone = tz
+        else:
+            user.timezone = None  # empty clears it -> falls back to global REMINDER_TZ
     db.commit()
-    return TelegramStatusOut(
-        linked=user.telegram_chat_id is not None,
-        notifications_enabled=user.notifications_enabled,
-    )
+    return _telegram_status(user)
 
 
 @router.delete("/telegram", status_code=status.HTTP_204_NO_CONTENT)

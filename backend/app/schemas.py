@@ -77,10 +77,12 @@ class TelegramConnectOut(BaseModel):
 class TelegramStatusOut(BaseModel):
     linked: bool
     notifications_enabled: bool
+    timezone: str | None
 
 
 class TelegramSettingsIn(BaseModel):
-    notifications_enabled: bool
+    notifications_enabled: bool | None = None
+    timezone: str | None = None
 
 
 class TickOut(BaseModel):
