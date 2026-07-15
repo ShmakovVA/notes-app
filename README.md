@@ -2,7 +2,7 @@
 
 ## Submission
 
-- Fork: <github.com/valmlord/notes-app> (branch: `feature/telegram-reminders`)
+- Fork: https://github.com/valmlord/notes-app (branch: `feature/telegram-reminders`)
 
 A personal Markdown notes app. Keep notes, tag them, search them, and pin some to a date so you can browse them on a calendar.
 
@@ -79,7 +79,7 @@ make up && make seed
 # enable notifications → the "Grocery list" note (date=today) will arrive in Telegram.
 ```
 
-> 🖼 Screenshot / screen recording — _placeholder_
+> 🖼 Screenshot / screen recording — https://github.com/user-attachments/assets/d4f51a26-4eca-4f30-89b0-662cea1a11fc
 
 ### Sharing
 
