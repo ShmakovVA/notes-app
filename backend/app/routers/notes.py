@@ -230,6 +230,7 @@ def update_note(
     note.content = payload.content
     note.tags = _normalize_tags(payload.tags)
     note.note_date = payload.note_date
+    note.updated_at = _now()
     db.commit()
     db.refresh(note)
     return note
