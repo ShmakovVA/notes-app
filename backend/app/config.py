@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_expire_minutes: int = 60 * 24
     cors_origins: str = "http://localhost:5173"
+    telegram_bot_token: str | None = None
+    reminder_poll_seconds: int = 15
+    reminder_max_attempts: int = 5
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
