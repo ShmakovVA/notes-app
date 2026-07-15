@@ -66,3 +66,23 @@ class DeleteAccountIn(BaseModel):
 
 class OkOut(BaseModel):
     ok: bool = True
+
+
+class AccountSettingsOut(BaseModel):
+    telegram_linked: bool
+    notifications_enabled: bool
+    timezone: str
+    bot_username: str | None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AccountSettingsPatch(BaseModel):
+    notifications_enabled: bool | None = None
+    timezone: str | None = None
+
+
+class TelegramLinkCodeOut(BaseModel):
+    code: str
+    deep_link: str
+    expires_at: datetime

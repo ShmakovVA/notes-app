@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import SessionLocal
 from .models import User
+from .telegram import fetch_bot_username
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
@@ -34,3 +35,7 @@ def get_current_user(
     if user is None:
         raise creds_exc
     return user
+
+
+def get_bot_username() -> str | None:
+    return fetch_bot_username()

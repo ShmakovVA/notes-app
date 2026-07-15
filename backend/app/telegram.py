@@ -1,6 +1,13 @@
 """Thin synchronous Telegram Bot API client."""
 
+import logging
+from functools import lru_cache
+
 import httpx
+
+from .config import settings
+
+log = logging.getLogger(__name__)
 
 
 class TelegramError(Exception):
@@ -53,3 +60,18 @@ class TelegramClient:
                 f"Telegram API returned ok=false for {method}: {body.get('description', 'no description')}"
             )
         return body
+
+
+@lru_cache(maxsize=1)
+def _resolve_bot_username() -> str | None:
+    return TelegramClient(settings.telegram_bot_token).get_me().get("username")
+
+
+def fetch_bot_username() -> str | None:
+    if not settings.telegram_bot_token:
+        return None
+    try:
+        return _resolve_bot_username()
+    except Exception:
+        log.warning("failed to fetch bot username", exc_info=True)
+        return None
