@@ -70,6 +70,7 @@ const MESSAGES = {
       revokeShare: 'Revoke share link',
       copyLink: 'Copy link',
       linkCopied: 'Link copied!',
+      export: 'Export .md',
     },
     share: {
       notFound: 'Note not found or unavailable.',
@@ -111,6 +112,11 @@ const MESSAGES = {
       confirmPassword: 'Enter your password to confirm',
       deleteAccount: 'Delete account',
       confirmDelete: 'This action cannot be undone. Proceed?',
+      export: {
+        title: 'Export',
+        allButton: 'Export all notes as .zip',
+        hint: 'Download all your active notes as a ZIP archive of Markdown files.',
+      },
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
@@ -188,6 +194,7 @@ const MESSAGES = {
       revokeShare: 'Отозвать ссылку',
       copyLink: 'Копировать ссылку',
       linkCopied: 'Ссылка скопирована!',
+      export: 'Экспорт .md',
     },
     share: {
       notFound: 'Заметка не найдена или недоступна.',
@@ -229,6 +236,11 @@ const MESSAGES = {
       confirmPassword: 'Введите пароль для подтверждения',
       deleteAccount: 'Удалить аккаунт',
       confirmDelete: 'Это действие необратимо. Продолжить?',
+      export: {
+        title: 'Экспорт',
+        allButton: 'Экспортировать все заметки в .zip',
+        hint: 'Скачать все активные заметки в ZIP-архиве в формате Markdown.',
+      },
     },
     shortcuts: {
       title: 'Горячие клавиши',

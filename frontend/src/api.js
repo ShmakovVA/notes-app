@@ -82,4 +82,47 @@ export const api = {
   shareNote: (id) => request(`/notes/${id}/share`, { method: 'POST' }),
   unshareNote: (id) => request(`/notes/${id}/share`, { method: 'DELETE' }),
   getPublicNote: (token) => request(`/public/notes/${token}`),
+
+  exportNote: async (id) => {
+    const { blob, filename } = await requestBlob(`/notes/${id}/export`, 'note.md');
+    downloadBlob(blob, filename);
+  },
+  exportAllNotes: async () => {
+    const { blob, filename } = await requestBlob('/notes/export', 'notes.zip');
+    downloadBlob(blob, filename);
+  },
 };
+
+async function requestBlob(path, defaultFilename) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE}${path}`, { method: 'GET', headers });
+
+  if (res.status === 401) {
+    clearToken();
+    throw new ApiError('Unauthorized', 401);
+  }
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new ApiError(detail.detail || res.statusText, res.status);
+  }
+
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="?([^";\n]+)"?/);
+  const filename = match ? match[1] : defaultFilename;
+  const blob = await res.blob();
+  return { blob, filename };
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

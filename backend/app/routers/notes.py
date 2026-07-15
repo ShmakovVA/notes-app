@@ -1,8 +1,11 @@
+import io
 import secrets
+import zipfile
 from calendar import monthrange
 from datetime import UTC, date, datetime
+from re import sub
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session
 
@@ -40,6 +43,22 @@ def _own_note_or_404(note_id: int, user: User, db: Session) -> Note:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _slug(title: str) -> str:
+    s = sub(r"[^a-zA-Z0-9]", "-", title.lower())
+    s = sub(r"-+", "-", s).strip("-")
+    return s or "note"
+
+
+def _note_to_markdown(note: Note) -> str:
+    tags = ", ".join(note.tags or [])
+    date_str = note.note_date.isoformat() if note.note_date else ""
+    return f"---\ntitle: {note.title}\ndate: {date_str}\ntags: {tags}\n---\n\n{note.content}"
+
+
+def _note_filename(note: Note) -> str:
+    return f"{_slug(note.title)}-{note.id}.md"
 
 
 @router.get("", response_model=NotesPage)
@@ -155,6 +174,39 @@ def bulk_delete(
     for n in notes:
         db.delete(n)
     db.commit()
+
+
+@router.get("/export")
+def export_all_notes(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    notes = db.query(Note).filter(Note.user_id == user.id, Note.archived_at.is_(None)).all()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for note in notes:
+            zf.writestr(_note_filename(note), _note_to_markdown(note))
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="notes.zip"'},
+    )
+
+
+@router.get("/{note_id}/export")
+def export_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    note = _own_note_or_404(note_id, user, db)
+    md = _note_to_markdown(note)
+    return Response(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_note_filename(note)}"'},
+    )
 
 
 @router.get("/{note_id}", response_model=NoteOut)

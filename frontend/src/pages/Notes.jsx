@@ -258,6 +258,7 @@ export default function Notes({ registerAction }) {
               onPin={onPin}
               onArchive={onArchive}
               onShare={selected?.share_token ? onUnshare : onShare}
+              onExport={() => api.exportNote(selected.id)}
             />
             {shareMsg && <div className="success" style={{margin:'0 0 0 1.5rem'}}>{shareMsg}</div>}
           </>

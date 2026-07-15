@@ -20,6 +20,7 @@ export default function Settings() {
   const [linkCode, setLinkCode] = useState(null);
   const [linkError, setLinkError] = useState(null);
   const [linkSuccess, setLinkSuccess] = useState(false);
+  const [exportError, setExportError] = useState(null);
   const pollRef = useRef(null);
 
   useEffect(() => {
@@ -124,6 +125,15 @@ export default function Settings() {
       navigate('/login', { replace: true });
     } catch (err) {
       setDeleteError(err.message);
+    }
+  };
+
+  const handleExportAll = async () => {
+    setExportError(null);
+    try {
+      await api.exportAllNotes();
+    } catch (err) {
+      setExportError(err.message);
     }
   };
 
@@ -244,6 +254,15 @@ export default function Settings() {
           {pwOk && <div className="success">{t('settings.passwordChanged')}</div>}
           <button type="submit" className="btn btn-primary">{t('settings.submit')}</button>
         </form>
+      </section>
+
+      <section className="settings-card">
+        <h2>{t('settings.export.title')}</h2>
+        <p className="settings-hint">{t('settings.export.hint')}</p>
+        <button className="btn btn-primary" onClick={handleExportAll}>
+          {t('settings.export.allButton')}
+        </button>
+        {exportError && <div className="error">{exportError}</div>}
       </section>
 
       <section className="settings-card danger">
