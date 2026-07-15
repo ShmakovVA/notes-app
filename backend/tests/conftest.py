@@ -15,6 +15,19 @@ from app.rate_limit import reset_auth_rate_limits
 
 
 @pytest.fixture()
+def db_session():
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
+    TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    session = TestingSession()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture()
 def client(tmp_path):
     reset_auth_rate_limits()
     db_url = f"sqlite:///{tmp_path / 'test.db'}"
