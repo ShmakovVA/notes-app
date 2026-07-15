@@ -78,4 +78,8 @@ export const api = {
   patchSettings: (data) => request('/account/settings', { method: 'PATCH', body: data }),
   createTelegramLinkCode: () => request('/account/telegram/link-code', { method: 'POST' }),
   unlinkTelegram: () => request('/account/telegram', { method: 'DELETE' }),
+
+  shareNote: (id) => request(`/notes/${id}/share`, { method: 'POST' }),
+  unshareNote: (id) => request(`/notes/${id}/share`, { method: 'DELETE' }),
+  getPublicNote: (token) => request(`/public/notes/${token}`),
 };

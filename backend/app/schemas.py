@@ -34,6 +34,7 @@ class NoteOut(BaseModel):
     note_date: date | None
     archived_at: datetime | None
     pinned_at: datetime | None
+    share_token: str | None
     created_at: datetime
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)
@@ -86,3 +87,16 @@ class TelegramLinkCodeOut(BaseModel):
     code: str
     deep_link: str
     expires_at: datetime
+
+
+class ShareOut(BaseModel):
+    share_token: str
+
+
+class PublicNoteOut(BaseModel):
+    title: str
+    content: str
+    tags: list[str]
+    note_date: date | None
+
+    model_config = ConfigDict(from_attributes=True)

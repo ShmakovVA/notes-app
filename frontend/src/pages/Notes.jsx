@@ -107,6 +107,33 @@ export default function Notes({ registerAction }) {
     }
   };
 
+  const [shareMsg, setShareMsg] = useState(null);
+
+  const onShare = async (note) => {
+    try {
+      const { share_token } = await api.shareNote(note.id);
+      const link = `${window.location.origin}/share/${share_token}`;
+      await navigator.clipboard.writeText(link);
+      setSelected((prev) => prev && prev.id === note.id ? { ...prev, share_token } : prev);
+      await load(0, false);
+      setShareMsg(t('editor.linkCopied'));
+      setTimeout(() => setShareMsg(null), 3000);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const onUnshare = async (note) => {
+    try {
+      await api.unshareNote(note.id);
+      const updated = await api.getNote(note.id);
+      setSelected(updated);
+      await load(0, false);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const toggleBulk = () => {
     setBulkMode((b) => !b);
     setSelectedIds(new Set());
@@ -221,15 +248,19 @@ export default function Notes({ registerAction }) {
       <section className="content-pane">
         {error && <div className="error" style={{ marginBottom: '0.75rem' }}>{error}</div>}
         {showEditor ? (
-          <NoteEditor
-            ref={editorRef}
-            note={creating ? null : selected}
-            onSave={onSave}
-            onCancel={() => { setCreating(false); setSelected(null); }}
-            onDelete={onDelete}
-            onPin={onPin}
-            onArchive={onArchive}
-          />
+          <>
+            <NoteEditor
+              ref={editorRef}
+              note={creating ? null : selected}
+              onSave={onSave}
+              onCancel={() => { setCreating(false); setSelected(null); }}
+              onDelete={onDelete}
+              onPin={onPin}
+              onArchive={onArchive}
+              onShare={selected?.share_token ? onUnshare : onShare}
+            />
+            {shareMsg && <div className="success" style={{margin:'0 0 0 1.5rem'}}>{shareMsg}</div>}
+          </>
         ) : (
           <div className="empty-state">
             <div className="empty-state-icon">📝</div>

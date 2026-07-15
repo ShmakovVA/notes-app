@@ -8,7 +8,7 @@ function emptyNote() {
 }
 
 const NoteEditor = forwardRef(function NoteEditor(
-  { note, onSave, onCancel, onDelete, onPin, onArchive },
+  { note, onSave, onCancel, onDelete, onPin, onArchive, onShare },
   ref,
 ) {
   const { t } = useLang();
@@ -76,6 +76,14 @@ const NoteEditor = forwardRef(function NoteEditor(
               onClick={() => onArchive?.(note, !isArchived)}
             >
               🗄
+            </button>
+            <button
+              type="button"
+              className={`flag-btn${note?.share_token ? ' on' : ''}`}
+              title={note?.share_token ? t('editor.revokeShare') : t('editor.share')}
+              onClick={() => onShare?.(note)}
+            >
+              {note?.share_token ? '🔗✂' : '🔗'}
             </button>
           </div>
         )}

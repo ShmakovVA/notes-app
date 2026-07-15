@@ -1,3 +1,4 @@
+import secrets
 from calendar import monthrange
 from datetime import UTC, date, datetime
 
@@ -13,6 +14,7 @@ from ..schemas import (
     NoteIn,
     NoteOut,
     NotesPage,
+    ShareOut,
 )
 
 router = APIRouter(prefix="/notes", tags=["notes"])
@@ -246,3 +248,27 @@ def unpin_note(
         db.commit()
         db.refresh(note)
     return note
+
+
+@router.post("/{note_id}/share", response_model=ShareOut)
+def share_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ShareOut:
+    note = _own_note_or_404(note_id, user, db)
+    if not note.share_token:
+        note.share_token = secrets.token_urlsafe(16)
+        db.commit()
+    return ShareOut(share_token=note.share_token)
+
+
+@router.delete("/{note_id}/share", status_code=status.HTTP_204_NO_CONTENT)
+def unshare_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    note = _own_note_or_404(note_id, user, db)
+    note.share_token = None
+    db.commit()

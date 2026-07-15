@@ -66,6 +66,14 @@ const MESSAGES = {
       toolbarHeading: 'Heading',
       toolbarList: 'List',
       toolbarQuote: 'Quote',
+      share: 'Share',
+      revokeShare: 'Revoke share link',
+      copyLink: 'Copy link',
+      linkCopied: 'Link copied!',
+    },
+    share: {
+      notFound: 'Note not found or unavailable.',
+      readOnlyHint: 'This is a publicly shared note — read only.',
     },
     calendar: {
       today: 'Today',
@@ -176,6 +184,14 @@ const MESSAGES = {
       toolbarHeading: 'Заголовок',
       toolbarList: 'Список',
       toolbarQuote: 'Цитата',
+      share: 'Поделиться',
+      revokeShare: 'Отозвать ссылку',
+      copyLink: 'Копировать ссылку',
+      linkCopied: 'Ссылка скопирована!',
+    },
+    share: {
+      notFound: 'Заметка не найдена или недоступна.',
+      readOnlyHint: 'Это публичная заметка — только для чтения.',
     },
     calendar: {
       today: 'Сегодня',
