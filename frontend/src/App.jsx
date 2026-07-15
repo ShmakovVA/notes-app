@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Notes from './pages/Notes.jsx';
 import Calendar from './pages/Calendar.jsx';
 import Settings from './pages/Settings.jsx';
+import PublicNote from './pages/PublicNote.jsx';
 import ThemeToggle from './components/ThemeToggle.jsx';
 import LanguageToggle from './components/LanguageToggle.jsx';
 import HelpOverlay from './components/HelpOverlay.jsx';
@@ -60,6 +61,7 @@ function Header({ onShowHelp }) {
 }
 
 export default function App() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [helpOpen, setHelpOpen] = useState(false);
   const pendingActionRef = useRef({});
@@ -84,13 +86,16 @@ export default function App() {
 
   useShortcuts(handlers);
 
+  const isSharePage = location.pathname.startsWith('/share');
+
   return (
     <div className="app">
-      <Header onShowHelp={() => setHelpOpen(true)} />
+      {!isSharePage && <Header onShowHelp={() => setHelpOpen(true)} />}
       <main>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/share/:token" element={<PublicNote />} />
           <Route path="/notes" element={<RequireAuth><Notes registerAction={setPendingAction} /></RequireAuth>} />
           <Route path="/calendar" element={<RequireAuth><Calendar /></RequireAuth>} />
           <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />

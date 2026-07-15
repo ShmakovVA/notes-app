@@ -18,7 +18,11 @@ def seed() -> None:
             db.delete(existing)
             db.commit()
 
-        user = User(username=DEMO_USERNAME, password_hash=hash_password(DEMO_PASSWORD))
+        user = User(
+            username=DEMO_USERNAME,
+            password_hash=hash_password(DEMO_PASSWORD),
+            notifications_enabled=False,
+        )
         db.add(user)
         db.flush()
 

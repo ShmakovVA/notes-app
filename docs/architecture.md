@@ -10,10 +10,13 @@ graph LR
     ui["Frontend<br/>React + Vite<br/>:5173"]
     api["Backend<br/>FastAPI + SQLAlchemy<br/>:8000"]
     db[("PostgreSQL 16<br/>:5432")]
+    worker["Worker<br/>same image as backend<br/>polling loop"]
 
     user -- HTTP --> ui
     ui -- "/api/*<br/>(Vite proxy)" --> api
     api -- SQL --> db
+    worker -- SQL --> db
+    worker -- "HTTPS (Telegram API)" --> tg([Telegram])
 ```
 
 | Service    | Stack                                              | Port | Role                                        |
@@ -21,6 +24,7 @@ graph LR
 | `db`       | Postgres 16                                        | 5432 | Durable storage                             |
 | `backend`  | Python 3.11, FastAPI, SQLAlchemy 2.0, Alembic, JWT | 8000 | REST API, auth, data access                 |
 | `frontend` | React 18, Vite, React Router                       | 5173 | SPA; dev server proxies `/api` to `backend` |
+| `worker`   | Python 3.11, same image as backend                  | —    | Background polling: Telegram updates + reminders |
 
 All three are orchestrated by `docker-compose.yml`. The frontend talks to the backend through the Vite dev proxy — there is no direct browser → backend call in dev.
 
@@ -104,6 +108,11 @@ erDiagram
         string username
         string password_hash
         datetime created_at
+        bigint telegram_chat_id
+        string telegram_link_code
+        datetime telegram_link_code_expires_at
+        boolean notifications_enabled
+        string timezone
     }
     NOTES {
         int id PK
@@ -114,6 +123,10 @@ erDiagram
         date note_date
         datetime archived_at
         datetime pinned_at
+        datetime reminder_sent_at
+        int reminder_attempts
+        datetime reminder_last_attempt_at
+        string share_token
         datetime created_at
         datetime updated_at
     }
@@ -135,15 +148,20 @@ backend/
 │   ├── models.py       ORM (SQLAlchemy 2.0 Mapped[] typing)
 │   ├── schemas.py      Pydantic in/out schemas
 │   ├── auth.py         bcrypt hashing, JWT encode
-│   ├── deps.py         get_db, get_current_user (JWT → User)
+│   ├── telegram.py     synchronous Telegram Bot API client (httpx)
+│   ├── reminders.py    pure, testable reminder logic (no I/O, no settings)
+│   ├── rate_limit.py   in-memory auth rate limiter
+│   ├── deps.py         get_db, get_current_user, get_bot_username
 │   └── routers/
 │       ├── auth.py     /auth/register, /auth/login
-│       ├── account.py  /account/change-password, DELETE /account
-│       ├── notes.py    /notes CRUD, calendar, archive, pin, bulk-delete
+│       ├── account.py  /account/change-password, settings, telegram link
+│       ├── notes.py    /notes CRUD, calendar, archive, pin, bulk-delete, share, export
+│       ├── public.py   /public/notes/{token} (no auth)
 │       └── tags.py     /tags
-├── alembic/versions/   0001 init · 0002 archive+pin
+├── alembic/versions/   0001 init · 0002 archive+pin · 0003 telegram · 0004 share_token
 ├── scripts/
 │   ├── seed.py         demo user + sample notes (make seed)
+│   ├── worker.py       background polling loop (Telegram updates + reminders)
 │   └── dump_openapi.py regenerates openapi.json (make openapi-dump)
 ├── tests/              pytest + cov (threshold 80%)
 └── openapi.json        snapshot — drift test asserts equality with app.openapi()
@@ -164,7 +182,7 @@ frontend/src/
 ├── components/         NoteEditor · NoteList · TagFilter ·
 │                       ThemeToggle · LanguageToggle ·
 │                       MarkdownToolbar · HelpOverlay
-└── pages/              Login · Register · Notes · Calendar · Settings
+└── pages/              Login · Register · Notes · Calendar · Settings · PublicNote
 ```
 
 Testing uses **vitest + jsdom + @testing-library/react**. Backend tests run independently with pytest against an in-memory SQLite per test.
@@ -179,6 +197,10 @@ All paths are prefixed with `/api`. JWT is required everywhere except register/l
 | POST                | `/auth/login`            | Public; returns JWT                                     |
 | POST                | `/account/change-password` | Verifies current password                             |
 | DELETE              | `/account`               | Cascade-deletes all notes of the user                   |
+| GET                 | `/account/settings`      | Current user settings + bot_username                    |
+| PATCH               | `/account/settings`      | Partial update (notifications_enabled, timezone)        |
+| POST                | `/account/telegram/link-code` | Generate a deep-link code (503 if bot not configured) |
+| DELETE              | `/account/telegram`      | Unlink Telegram, disable notifications                  |
 | GET                 | `/notes`                 | Paginated (`limit`/`offset`), `?archived`, `?q`, `?tag` — pinned first |
 | POST                | `/notes`                 | Create                                                  |
 | GET / PUT / DELETE  | `/notes/{id}`            | Get / update / hard-delete                              |
@@ -188,7 +210,12 @@ All paths are prefixed with `/api`. JWT is required everywhere except register/l
 | POST                | `/notes/{id}/unpin`      | Idempotent                                              |
 | POST                | `/notes/bulk-delete`     | Body: `{"ids": [int]}`                                  |
 | GET                 | `/notes/calendar`        | `year`, `month`; excludes archived                      |
+| GET                 | `/notes/export`          | Download all active notes as `.zip`                     |
+| GET                 | `/notes/{id}/export`     | Download single note as `.md`                           |
+| POST                | `/notes/{id}/share`      | Create or return existing share token                   |
+| DELETE              | `/notes/{id}/share`      | Revoke share link                                       |
 | GET                 | `/tags`                  | Distinct tag list for the user                          |
+| GET                 | `/public/notes/{token}`  | Public (no auth); returns title, content, tags, date    |
 | GET                 | `/healthz`               | Liveness                                                |
 
 The full machine-readable schema lives at `backend/openapi.json`. Regenerate with `make openapi-dump`; a drift test in the backend suite fails if the committed snapshot is stale.
@@ -196,8 +223,10 @@ The full machine-readable schema lives at `backend/openapi.json`. Regenerate wit
 ## Cross-cutting concerns
 
 - **AuthN** — JWT HS256, `JWT_SECRET` from env; token sent as `Authorization: Bearer <token>`.
-- **AuthZ** — ownership check in every route; no roles, no sharing.
+- **AuthZ** — ownership check on private routes; no roles. Public read-only sharing is opt-in per note via an unguessable share token (see `/public/notes/{token}`).
 - **Migrations** — Alembic; `alembic upgrade head` runs at backend container startup.
+- **Background worker** — a separate `worker` container (same image as backend) runs a polling loop. Each tick: `process_telegram_updates` (handle `/start` pairing) → `process_due_reminders` (send notifications). At-most-once via atomic claim, exponential backoff on failure. Disabled when `TELEGRAM_BOT_TOKEN` is empty.
+- **Environment** — `TELEGRAM_BOT_TOKEN` (optional), `REMINDER_POLL_SECONDS` (default 15), `REMINDER_MAX_ATTEMPTS` (default 5).
 - **i18n** — two languages (`en`, `ru`); EN is the fallback when a key is missing.
 - **Theming** — `data-theme="light|dark"` on `<html>`; `system` resolves from `prefers-color-scheme`.
 - **Testing boundary** — backend uses SQLite in tests; any Postgres-specific SQL must stay behind SQLAlchemy or be called out.

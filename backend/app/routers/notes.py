@@ -1,7 +1,11 @@
+import io
+import secrets
+import zipfile
 from calendar import monthrange
 from datetime import UTC, date, datetime
+from re import sub
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session
 
@@ -13,6 +17,7 @@ from ..schemas import (
     NoteIn,
     NoteOut,
     NotesPage,
+    ShareOut,
 )
 
 router = APIRouter(prefix="/notes", tags=["notes"])
@@ -38,6 +43,22 @@ def _own_note_or_404(note_id: int, user: User, db: Session) -> Note:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _slug(title: str) -> str:
+    s = sub(r"[^a-zA-Z0-9]", "-", title.lower())
+    s = sub(r"-+", "-", s).strip("-")
+    return s or "note"
+
+
+def _note_to_markdown(note: Note) -> str:
+    tags = ", ".join(note.tags or [])
+    date_str = note.note_date.isoformat() if note.note_date else ""
+    return f"---\ntitle: {note.title}\ndate: {date_str}\ntags: {tags}\n---\n\n{note.content}"
+
+
+def _note_filename(note: Note) -> str:
+    return f"{_slug(note.title)}-{note.id}.md"
 
 
 @router.get("", response_model=NotesPage)
@@ -155,6 +176,39 @@ def bulk_delete(
     db.commit()
 
 
+@router.get("/export")
+def export_all_notes(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    notes = db.query(Note).filter(Note.user_id == user.id, Note.archived_at.is_(None)).all()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for note in notes:
+            zf.writestr(_note_filename(note), _note_to_markdown(note))
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="notes.zip"'},
+    )
+
+
+@router.get("/{note_id}/export")
+def export_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    note = _own_note_or_404(note_id, user, db)
+    md = _note_to_markdown(note)
+    return Response(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_note_filename(note)}"'},
+    )
+
+
 @router.get("/{note_id}", response_model=NoteOut)
 def get_note(
     note_id: int,
@@ -176,6 +230,7 @@ def update_note(
     note.content = payload.content
     note.tags = _normalize_tags(payload.tags)
     note.note_date = payload.note_date
+    note.updated_at = _now()
     db.commit()
     db.refresh(note)
     return note
@@ -246,3 +301,27 @@ def unpin_note(
         db.commit()
         db.refresh(note)
     return note
+
+
+@router.post("/{note_id}/share", response_model=ShareOut)
+def share_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ShareOut:
+    note = _own_note_or_404(note_id, user, db)
+    if not note.share_token:
+        note.share_token = secrets.token_urlsafe(16)
+        db.commit()
+    return ShareOut(share_token=note.share_token)
+
+
+@router.delete("/{note_id}/share", status_code=status.HTTP_204_NO_CONTENT)
+def unshare_note(
+    note_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    note = _own_note_or_404(note_id, user, db)
+    note.share_token = None
+    db.commit()
